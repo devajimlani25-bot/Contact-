@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Contact Book</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:24px;font-family:system-ui,sans-serif;background:#f5f6f8;color:#1c1f26}
+main{max-width:640px;margin:0 auto;background:#fff;border:1px solid #d8dbe2;border-radius:8px;padding:24px}
+h1{margin:0 0 16px;font-size:22px}
+form{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+form input[name=name],form button{grid-column:1/-1}
+input{padding:9px;border:1px solid #c4c8d1;border-radius:6px;font:inherit;width:100%}
+button{padding:9px 14px;border:0;border-radius:6px;background:#2455d6;color:#fff;font:inherit;cursor:pointer}
+button.del{background:none;color:#b3261e;padding:4px 8px}
+#q{margin-bottom:12px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:8px;border-bottom:1px solid #e6e8ed}
+.empty{color:#6b7280;text-align:center;padding:16px}
+</style></head><body><main>
+<h1>Contact Book</h1>
+<form id="f">
+  <input name="name" placeholder="Name" required>
+  <input name="phone" placeholder="Phone">
+  <input name="email" type="email" placeholder="Email">
+  <button>Add contact</button>
+</form>
+<input id="q" placeholder="Search contacts">
+<table><thead><tr><th>Name</th><th>Phone</th><th>Email</th><th></th></tr></thead><tbody id="list"></tbody></table>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let all=[];
+async function load(){all=await (await fetch('/api/contacts')).json();show()}
+function show(){
+  const q=$('#q').value.toLowerCase();
+  const rows=all.filter(c=>[c.name,c.phone,c.email].join(' ').toLowerCase().includes(q));
+  $('#list').innerHTML=rows.map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(c.phone)}</td><td>${esc(c.email)}</td>
+    <td><button class="del" data-id="${c.id}">Delete</button></td></tr>`).join('')
+    ||'<tr><td colspan="4" class="empty">No contacts yet. Add one above.</td></tr>';
+}
+$('#q').oninput=show;
+$('#f').onsubmit=async e=>{
+  e.preventDefault();
+  const r=await fetch('/api/contacts',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});
+  if(!r.ok)return alert((await r.json()).error);
+  e.target.reset();load();
+};
+$('#list').onclick=async e=>{
+  const id=e.target.dataset.id;
+  if(id&&confirm('Delete this contact?')){await fetch('/api/contacts/'+id,{method:'DELETE'});load()}
+};
+load();
+</script></body></html>
